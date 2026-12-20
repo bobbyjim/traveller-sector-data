@@ -1,3 +1,0 @@
-Hex  Name                 UWP       Remarks        {Ix} (Ex) [Cx] N B Z PBG W A    Stellar
----- -------------------- --------- -------------- ---- ---- ---- - - - --- - ---- ------------
-0914 Beauniture           C8858??-4 Ga Ph                               ???   NaHu
