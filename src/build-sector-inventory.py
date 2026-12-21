@@ -36,6 +36,7 @@ This is rolled up to an average for all systems in each subsector, providing a q
 
 """
 
+import gzip
 from pathlib import Path
 import json
 from sector_utils import build_archive_filename
@@ -48,6 +49,15 @@ def get_sectors() -> list[dict]:
 
 def main() -> None:
 	sectors = get_sectors()
+
+	empty = 0
+	header_only = 0
+	populated_sectors = 0
+	total_lines = 0
+	histogram = { 8: 0}
+	average_of_populated_sectors = 0
+	populated_line_counts = [] 
+
 	for i, sector in enumerate(sectors):
 		name = sector.get('Names')[0].get("Text", "Unnamed")
 		name_without_spaces = name.replace(" ", "")
@@ -58,7 +68,41 @@ def main() -> None:
 
 		## Filename uses a Path, where the milieu is a subdirectory
 		filename = build_archive_filename(X, Y, name, sector.get('Abbreviation'), milieu)
-		print(f"Input filename for analysis: {filename}")
+		
+		with gzip.open(filename, "rt") as f:
+			line_count = sum(1 for line in f)
+
+		#print(f"{line_count} lines in {filename}")
+		
+		total_lines += line_count
+		if line_count == 0:
+			empty += 1
+		elif line_count == 1:
+			header_only += 1
+		else:
+			populated_sectors += 1
+			populated_line_counts.append(line_count)
+		
+		if line_count == 0:
+			histogram_index = 0
+		else:
+			histogram_index = 1 + int(line_count / 100)
+
+		histogram[histogram_index] = histogram.get(histogram_index, 0) + 1
+
+	print(f"Total lines: {total_lines}")
+	print(f"Empty sectors: {empty}")
+	print(f"Header only sectors: {header_only}")
+	print(f"Populated sectors: {populated_sectors}")
+	if populated_sectors:
+		average_of_populated_sectors = total_lines / populated_sectors
+	print(f"Average lines per populated sector: {average_of_populated_sectors}")
+	import statistics
+	median = statistics.median(populated_line_counts) if populated_line_counts else 0
+	print(f"Median lines per sector: {median}")
+	print("Histogram of line counts:")
+	for histogram_index, count in sorted(histogram.items()):
+		print(f"  up to {histogram_index*100} lines: {count} sectors")
 
 
 if __name__ == "__main__":
