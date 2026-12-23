@@ -39,7 +39,9 @@ This is rolled up to an average for all systems in each subsector, providing a q
 import gzip
 from pathlib import Path
 import json
-from sector_utils import build_archive_filename
+from sector_utils import build_archive_filename, UNKNOWN_MILIEU_NAME
+import statistics
+
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -54,17 +56,22 @@ def main() -> None:
 	header_only = 0
 	populated_sectors = 0
 	total_lines = 0
+
+	# This is because there are actually no entries in the 800 range.
 	histogram = { 8: 0}
+	
 	average_of_populated_sectors = 0
 	populated_line_counts = [] 
+	max_systems = "Unknown"
+	max_system_count = 0
+	min_systems = "Unknown"
+	min_system_count = 10000 # Arbitrary large number to start with for finding the minimum
 
 	for i, sector in enumerate(sectors):
 		name = sector.get('Names')[0].get("Text", "Unnamed")
-		name_without_spaces = name.replace(" ", "")
-		milieu = sector.get('Milieu', 'Unknown')
+		milieu = sector.get('Milieu', UNKNOWN_MILIEU_NAME)
 		X = sector.get('X', 'Unknown')
 		Y = sector.get('Y', 'Unknown')
-#		print(f"[{i + 1}/{len(sectors)}] : {milieu} : {name} ")
 
 		## Filename uses a Path, where the milieu is a subdirectory
 		filename = build_archive_filename(X, Y, name, sector.get('Abbreviation'), milieu)
@@ -72,8 +79,6 @@ def main() -> None:
 		with gzip.open(filename, "rt") as f:
 			line_count = sum(1 for line in f)
 
-		#print(f"{line_count} lines in {filename}")
-		
 		total_lines += line_count
 		if line_count == 0:
 			empty += 1
@@ -82,6 +87,12 @@ def main() -> None:
 		else:
 			populated_sectors += 1
 			populated_line_counts.append(line_count)
+			if line_count > max_system_count:
+				max_system_count = line_count
+				max_systems = f"{X} {Y} {milieu}/{name}"
+			if line_count < min_system_count:
+				min_system_count = line_count
+				min_systems = f"{X} {Y} {milieu}/{name}"
 		
 		if line_count == 0:
 			histogram_index = 0
@@ -94,16 +105,18 @@ def main() -> None:
 	print(f"Empty sectors: {empty}")
 	print(f"Header only sectors: {header_only}")
 	print(f"Populated sectors: {populated_sectors}")
-	if populated_sectors:
-		average_of_populated_sectors = total_lines / populated_sectors
-	print(f"Average lines per populated sector: {average_of_populated_sectors}")
-	import statistics
+
 	median = statistics.median(populated_line_counts) if populated_line_counts else 0
+	average_of_populated_sectors = statistics.mean(populated_line_counts) if populated_line_counts else 0
+
+	print(f"Average lines per populated sector: {average_of_populated_sectors}")
 	print(f"Median lines per sector: {median}")
 	print("Histogram of line counts:")
 	for histogram_index, count in sorted(histogram.items()):
 		print(f"  up to {histogram_index*100} lines: {count} sectors")
+	print(f"Max systems: {max_systems} ({max_system_count} lines)")
+	print(f"Min systems: {min_systems} ({min_system_count} lines)")
 
 
 if __name__ == "__main__":
-    main()
+	main()

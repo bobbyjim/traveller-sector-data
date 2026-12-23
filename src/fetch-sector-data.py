@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """
 Fetch sector file data from TravellerMap.
-
 Reads reference/sectors.json, builds a query for each sector, and writes
 the resulting T5SS tab-separated data to:
 
@@ -19,6 +18,7 @@ import json
 from pathlib import Path
 import random
 from sector_utils import build_tsv_filename, build_archive_filename
+from sector_utils import UNKNOWN_MILIEU_NAME
 import ssl
 import time
 from urllib.parse import quote
@@ -94,30 +94,31 @@ def main() -> None:
 		y = sector["Y"]
 		name = sector["Names"][0]["Text"]
 		abbr = sector.get("Abbreviation")
-		milieu = sector.get("Milieu", "default")
-		archive_filename = ROOT / build_archive_filename(x, y, name, abbr, milieu)
-		filename = ROOT / build_tsv_filename(x, y, name, abbr, milieu)
+		milieu = sector.get("Milieu", UNKNOWN_MILIEU_NAME)
+		milieu4 = f"{milieu:5}"
+		archive_filename = build_archive_filename(x, y, name, abbr, milieu)
+		filename = build_tsv_filename(x, y, name, abbr, milieu)
 
 		if args.limit is not None and i >= args.limit:
 			break
 		
-		display_filename = archive_filename.relative_to( ROOT / "data_fetched")
+		display_filename = archive_filename.relative_to( ROOT / "data_fetched" / milieu )
 		display_abbr = abbr if abbr else "----"
+		display_out = f"{milieu4}  ({display_abbr})  {display_filename}"
 
 		# Existing archives are reused unless the caller explicitly requests a
 		# refresh. The temporary .tmp name is only created during a new download.
 		if archive_filename.exists():
 			if args.refresh:
-				print(f"[{remaining}]  O  {milieu} ({display_abbr}) {display_filename} ")
+				print(f"[{remaining}]  O  {display_out} ")
 			else:
-				print(f"[{remaining}]  {GREEN_CHECK_MARK}  {milieu} ({display_abbr}) {display_filename} ")
+				print(f"[{remaining}]  {GREEN_CHECK_MARK}  {display_out} ")
 				remaining -=1 if args.limit is None else 0
 				continue
 
-		delay = 0.1 + remaining / len(sectors)
-		time.sleep(delay)
-
-		print(f"[{remaining}]      {milieu} ({display_abbr}) {display_filename} --> {delay:.2f}s")
+		time_left = int(1+remaining/60)
+		print(f"[{remaining}]      {display_out}   (<{time_left} min left)")
+		time.sleep(1)
 		remaining -= 1
 
 		identifier = abbr or name
@@ -129,7 +130,6 @@ def main() -> None:
 			with open(filename, "wb") as f:
 				f.write(data)
 			
-		# Delay after successful requests to avoid overwhelming TravellerMap.
 		archive_file(filename, archive_filename)
 
 if __name__ == "__main__":
